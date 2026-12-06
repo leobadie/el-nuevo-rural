@@ -10,14 +10,16 @@ import {
   countCategoriasEnRiesgo,
   countProveedoresEnRiesgo,
 } from "@/lib/resumen-general/calculos";
-import { calcularMes } from "@/lib/rentabilidad/calculos";
+import { costoPersonalDelMes } from "@/lib/rentabilidad/calculos";
+import { resultadoMes } from "@/lib/rentabilidad/resultado";
+import { leerConfigRentabilidad } from "@/lib/rentabilidad/servidor";
 import { resumenMunicipalidad } from "@/lib/municipalidad/calculos";
 import { hoyISO } from "@/lib/fechas";
 import { aplicarCorte } from "@/lib/ingresos-egresos/corte";
 import { leerCorteIE } from "@/lib/ingresos-egresos/corteServidor";
 import { logout } from "./login/actions";
 import type { Cheque, LimiteProveedor } from "@/lib/cheques/types";
-import type { LimiteCategoria, Movimiento, VentaXRP } from "@/lib/ingresos-egresos/types";
+import type { GastoFijo, LimiteCategoria, Movimiento, VentaXRP } from "@/lib/ingresos-egresos/types";
 import type { Colaborador, ParametrosEmpleados, RegistroAsistencia } from "@/lib/empleados/types";
 import type { CobroMunicipalidad, FacturaMunicipalidad, ImputacionCobro } from "@/lib/municipalidad/types";
 import { traerTodo } from "@/lib/supabase/traerTodo";
@@ -59,6 +61,8 @@ export default async function Home() {
     facturasMuniRes,
     cobrosMuniRes,
     imputacionesMuniRes,
+    gastosFijosRes,
+    configRent,
   ] = await Promise.all([
     esAdmin
       ? traerTodo<Cheque>((desde, hasta, conTotal) =>
@@ -87,6 +91,8 @@ export default async function Home() {
     supabase.from("facturas_municipalidad").select("*"),
     supabase.from("cobros_municipalidad").select("*"),
     supabase.from("imputaciones_cobro_municipalidad").select("*"),
+    esAdmin ? supabase.from("gastos_fijos").select("*") : Promise.resolve({ data: [] as GastoFijo[] }),
+    esAdmin ? leerConfigRentabilidad(supabase) : Promise.resolve(null),
   ]);
 
   const cheques = (chequesRes.data ?? []) as Cheque[];
@@ -122,10 +128,23 @@ export default async function Home() {
     hoyISO(),
   );
 
-  const hoy = new Date();
-  const datosMes = esAdmin
-    ? calcularMes(movs, ventasXRP, colaboradores, registros, parametros, hoy.getFullYear(), hoy.getMonth() + 1)
-    : null;
+  // Mismas cuentas que /rentabilidad (SPEC-rentabilidad.md), para el mes en curso.
+  const hoyTxt = hoyISO();
+  const anioHoy = Number(hoyTxt.slice(0, 4));
+  const mesHoy = Number(hoyTxt.slice(5, 7));
+  const datosMes =
+    esAdmin && configRent
+      ? resultadoMes({
+          anio: anioHoy,
+          mes: mesHoy,
+          movimientos: movs,
+          ventas: ventasXRP,
+          gastosFijos: (gastosFijosRes.data ?? []) as GastoFijo[],
+          costoPersonal: costoPersonalDelMes(colaboradores, registros, parametros, anioHoy, mesHoy),
+          config: configRent.config,
+          hoy: hoyTxt,
+        })
+      : null;
 
   return (
     <main className="flex flex-1 flex-col bg-gray-50">
@@ -311,19 +330,27 @@ export default async function Home() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   <div style={{ background: "#F8F9FA", borderRadius: 8, padding: "10px" }}>
-                    <div style={{ fontSize: 10, color: "#666", fontWeight: 700 }}>INGRESOS DEL MES</div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: "#1A1A2E" }}>{fmtMoney(datosMes.ingresosReales)}</div>
+                    <div style={{ fontSize: 10, color: "#666", fontWeight: 700 }}>VENTAS NETAS DEL MES</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "#1A1A2E" }}>{fmtMoney(datosMes.ventasNetas)}</div>
                   </div>
                   <div style={{ background: "#F8F9FA", borderRadius: 8, padding: "10px" }}>
                     <div style={{ fontSize: 10, color: "#666", fontWeight: 700 }}>GASTOS DEL MES</div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: "#1A1A2E" }}>{fmtMoney(datosMes.egresosOperativos + datosMes.costoPersonal)}</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "#1A1A2E" }}>{fmtMoney(datosMes.sueldos + datosMes.gastosFijos + datosMes.otrosGastos)}</div>
                   </div>
-                  <div style={{ gridColumn: "span 2", background: datosMes.utilidad >= 0 ? "#F4ECF7" : "#FADBD8", borderRadius: 8, padding: "10px" }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: datosMes.utilidad >= 0 ? "#6C3483" : "#922B21" }}>
-                      UTILIDAD NETA ({datosMes.margen.toFixed(1)}%)
+                  {datosMes.sinVentas ? (
+                    <div style={{ gridColumn: "span 2", background: "#F2F3F4", borderRadius: 8, padding: "10px" }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: "#555" }}>GANANCIA DEL NEGOCIO</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#555" }}>Faltan cargar las ventas de este mes</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: datosMes.utilidad >= 0 ? "#6C3483" : "#922B21" }}>{fmtMoney(datosMes.utilidad)}</div>
-                  </div>
+                  ) : (
+                    <div style={{ gridColumn: "span 2", background: datosMes.ganancia >= 0 ? "#F4ECF7" : "#FADBD8", borderRadius: 8, padding: "10px" }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: datosMes.ganancia >= 0 ? "#6C3483" : "#922B21" }}>
+                        {datosMes.ganancia >= 0 ? "GANANCIA DEL NEGOCIO" : "PÉRDIDA"} ({datosMes.margenNeto.toFixed(1)}%)
+                        {datosMes.diasFaltantes.length > 0 && ` · faltan ${datosMes.diasFaltantes.length} días de ventas`}
+                      </div>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: datosMes.ganancia >= 0 ? "#6C3483" : "#922B21" }}>{fmtMoney(datosMes.ganancia)}</div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
