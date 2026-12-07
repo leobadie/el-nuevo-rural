@@ -5,7 +5,8 @@ import { aplicarCorte } from "@/lib/ingresos-egresos/corte";
 import { leerCorteIE } from "@/lib/ingresos-egresos/corteServidor";
 import RentabilidadShell from "./RentabilidadShell";
 import type { Colaborador, ParametrosEmpleados, RegistroAsistencia } from "@/lib/empleados/types";
-import type { Movimiento, VentaXRP } from "@/lib/ingresos-egresos/types";
+import type { GastoFijo, Movimiento, VentaXRP } from "@/lib/ingresos-egresos/types";
+import { leerConfigRentabilidad } from "@/lib/rentabilidad/servidor";
 import { traerTodo } from "@/lib/supabase/traerTodo";
 
 const PARAMETROS_DEFAULT: ParametrosEmpleados = {
@@ -43,7 +44,7 @@ export default async function RentabilidadPage() {
     );
   }
 
-  const [movsRes, ventasXRPRes, colaboradoresRes, registrosRes, parametrosRes] = await Promise.all([
+  const [movsRes, ventasXRPRes, colaboradoresRes, registrosRes, parametrosRes, gastosFijosRes, configRent] = await Promise.all([
     traerTodo<Movimiento>((desde, hasta, conTotal) =>
       supabase
         .from("movimientos")
@@ -56,6 +57,8 @@ export default async function RentabilidadPage() {
     supabase.from("colaboradores").select("*"),
     supabase.from("registros_asistencia").select("*"),
     supabase.from("parametros_empleados").select("*").maybeSingle(),
+    supabase.from("gastos_fijos").select("*"),
+    leerConfigRentabilidad(supabase),
   ]);
 
   // Mismo corte que Ingresos y Egresos (SPEC-corte-registros.md), para que los números cierren.
@@ -73,6 +76,9 @@ export default async function RentabilidadPage() {
       colaboradores={(colaboradoresRes.data ?? []) as Colaborador[]}
       registros={(registrosRes.data ?? []) as RegistroAsistencia[]}
       parametros={(parametrosRes.data as ParametrosEmpleados | null) ?? PARAMETROS_DEFAULT}
+      gastosFijos={(gastosFijosRes.data ?? []) as GastoFijo[]}
+      config={configRent.config}
+      guardable={configRent.guardable}
     />
   );
 }

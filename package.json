@@ -71,7 +71,9 @@
     "verificar:base-tienda-fotos": "node verificacion/base-tienda-fotos.mts",
     "tienda:fotos": "node scripts/buscar-fotos-off.mjs",
     "verificar:cartel-encuadre-calculos": "node verificacion/cartel-encuadre-calculos.mts",
-    "verificar:cartel-encuadre": "node verificacion/cartel-encuadre.mjs"
+    "verificar:cartel-encuadre": "node verificacion/cartel-encuadre.mjs",
+    "verificar:rentabilidad-calculos": "node verificacion/rentabilidad-calculos.mts",
+    "verificar:rentabilidad": "node verificacion/rentabilidad.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",
