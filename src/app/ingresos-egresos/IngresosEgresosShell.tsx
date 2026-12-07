@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { buildSaldoAcumulado } from "@/lib/ingresos-egresos/calculos";
+import { claveXRP, planImportacionXRP, rangoXRP } from "@/lib/ingresos-egresos/xrp-ventas-diarias";
 import { RED } from "@/lib/ingresos-egresos/estilos";
 import { useConfirmDialog } from "../useConfirmDialog";
 import AvisoCorteRegistros from "./AvisoCorteRegistros";
@@ -712,25 +713,69 @@ export default function IngresosEgresosShell({
     });
   }
 
+  /* SPEC-xrp-ventas-diarias 7 y 10: ver planImportacionXRP. */
   async function confirmarImportacionXRP(preview: RendicionXRP[]) {
-    const fechasNuevas = preview.map((p) => p.fecha);
-    const conflictos = ventasXRP.filter((v) => fechasNuevas.includes(v.fecha));
+    const plan = planImportacionXRP(ventasXRP, preview);
+    const { nuevas, superpuestos } = plan;
+    const clave = claveXRP;
+
     const ejecutar = async () => {
-      const payload = preview.map((p) => ({ ...p, creado_el: new Date().toISOString() }));
-      const { data, error } = await supabase.from("ventas_xrp").upsert(payload, { onConflict: "fecha" }).select();
-      if (error || !data) {
-        console.error(error);
-        setSaveError(`No se pudo importar${error ? `: ${error.message}` : ""}. Probá de nuevo.`);
-        return;
+      const creado_el = new Date().toISOString();
+      const rendiciones = plan.rendiciones.map((p) => ({ ...p, creado_el }));
+      const reportes = plan.reportes.map((p) => ({ ...p, creado_el }));
+      const guardadas: VentaXRP[] = [];
+
+      if (rendiciones.length > 0) {
+        let res = await supabase.from("ventas_xrp").upsert(rendiciones, { onConflict: "fecha,tipo" }).select();
+        if (res.error?.code === "42P10" || res.error?.code === "42703") {
+          // Todavía sin la migración 040: el único es solo fecha.
+          res = await supabase.from("ventas_xrp").upsert(rendiciones, { onConflict: "fecha" }).select();
+        }
+        if (res.error || !res.data) {
+          console.error(res.error);
+          setSaveError(`No se pudo importar${res.error ? `: ${res.error.message}` : ""}. Probá de nuevo.`);
+          return;
+        }
+        guardadas.push(...(res.data as VentaXRP[]));
       }
-      setSaveError("");
-      setVentasXRP((prev) => [...prev.filter((v) => !fechasNuevas.includes(v.fecha)), ...(data as VentaXRP[])].sort((a, b) => (a.fecha < b.fecha ? -1 : 1)));
-    };
-    if (conflictos.length > 0) {
-      pedirConfirmacion(
-        `Ya tenés datos cargados para ${conflictos.map((c) => c.fecha).join(", ")}. ¿Reemplazarlos?`,
-        ejecutar,
+      if (reportes.length > 0) {
+        const res = await supabase.from("ventas_xrp").upsert(reportes, { onConflict: "fecha,tipo" }).select();
+        if (res.error || !res.data) {
+          console.error(res.error);
+          const faltaMigracion = ["PGRST204", "42P10", "42703"].includes(res.error?.code ?? "");
+          setSaveError(
+            faltaMigracion
+              ? "Para importar el reporte Ventas Diarias falta aplicar la migración 040_ventas_xrp_periodos.sql en Supabase."
+              : `No se pudo importar${res.error ? `: ${res.error.message}` : ""}. Probá de nuevo.`,
+          );
+          if (guardadas.length > 0) {
+            setVentasXRP((prev) => [...prev.filter((v) => !guardadas.some((g) => clave(g) === clave(v))), ...guardadas].sort((a, b) => (a.fecha < b.fecha ? -1 : 1)));
+          }
+          return;
+        }
+        guardadas.push(...(res.data as VentaXRP[]));
+      }
+
+      let borrados: string[] = [];
+      if (superpuestos.length > 0) {
+        const ids = superpuestos.map((v) => v.id);
+        const { error } = await supabase.from("ventas_xrp").delete().in("id", ids);
+        if (error) {
+          console.error(error);
+          setSaveError("Se importó, pero no se pudo sacar el período viejo que se superpone. Eliminalo a mano de la tabla.");
+        } else {
+          borrados = ids;
+        }
+      }
+      if (borrados.length === superpuestos.length) setSaveError("");
+      setVentasXRP((prev) =>
+        [...prev.filter((v) => !nuevas.has(clave(v)) && !borrados.includes(v.id)), ...guardadas].sort((a, b) => (a.fecha < b.fecha ? -1 : 1)),
       );
+    };
+
+    const reemplaza = [...plan.reemplazados, ...superpuestos];
+    if (reemplaza.length > 0) {
+      pedirConfirmacion(`Ya tenés datos cargados para ${reemplaza.map(rangoXRP).join(", ")}. ¿Reemplazarlos?`, ejecutar);
     } else {
       await ejecutar();
     }

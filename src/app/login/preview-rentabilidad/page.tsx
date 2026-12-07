@@ -8,6 +8,7 @@ import PreviewRentabilidadCliente from "./PreviewRentabilidadCliente";
  *
  * ?sin-tabla=1     → como si la migración 039 no estuviera aplicada (no se puede guardar).
  * ?falla-guardado=1 → el guardado devuelve un error.
+ * ?con-periodo=1   → noviembre cargado como período del reporte Ventas Diarias (SPEC-xrp-ventas-diarias).
  *
  * Lo verifica `npm run verificar:rentabilidad`.
  */
@@ -18,5 +19,5 @@ export default async function PreviewRentabilidadPage({
 }) {
   if (process.env.NODE_ENV === "production") notFound();
   const p = await searchParams;
-  return <PreviewRentabilidadCliente sinTabla={p["sin-tabla"] === "1"} fallaGuardado={p["falla-guardado"] === "1"} />;
+  return <PreviewRentabilidadCliente sinTabla={p["sin-tabla"] === "1"} fallaGuardado={p["falla-guardado"] === "1"} conPeriodo={p["con-periodo"] === "1"} />;
 }
