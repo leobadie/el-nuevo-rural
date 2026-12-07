@@ -168,6 +168,13 @@ async function main() {
   await t("guardar-margenes", p2).click();
   await pausa(500, p2);
   check("R10d", "Si el guardado falla muestra el error", (await texto("estado-margenes", p2)).includes("No se pudo guardar"), await texto("estado-margenes", p2));
+  // ---------- Noviembre como período del reporte Ventas Diarias (SPEC-xrp-ventas-diarias 9) ----------
+  await abrir(p2, `${URL}?con-periodo=1`);
+  await t("mes-anterior", p2).click();
+  await pausa(300, p2);
+  check("RX1", "Período de noviembre: tapa los días sueltos y cubre el mes (sin aviso de días faltantes)", (await t("aviso-dias-faltantes", p2).count()) === 0, "");
+  check("RX2", "…muestra el costo de XRP aparte con su margen (50,0%)", (await t("nota-costo-xrp", p2).count()) === 1 && (await texto("margen-xrp", p2)) === "50,0%", (await t("nota-costo-xrp", p2).count()) ? await texto("nota-costo-xrp", p2) : "sin nota");
+  await captura(p2, "rentabilidad-desktop-periodo-xrp.png");
   await p2.close();
 
   // ---------- Celular ----------

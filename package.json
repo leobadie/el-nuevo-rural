@@ -73,7 +73,9 @@
     "verificar:cartel-encuadre-calculos": "node verificacion/cartel-encuadre-calculos.mts",
     "verificar:cartel-encuadre": "node verificacion/cartel-encuadre.mjs",
     "verificar:rentabilidad-calculos": "node verificacion/rentabilidad-calculos.mts",
-    "verificar:rentabilidad": "node verificacion/rentabilidad.mjs"
+    "verificar:rentabilidad": "node verificacion/rentabilidad.mjs",
+    "verificar:xrp-calculos": "node verificacion/xrp-calculos.mts",
+    "verificar:xrp": "node verificacion/xrp.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",

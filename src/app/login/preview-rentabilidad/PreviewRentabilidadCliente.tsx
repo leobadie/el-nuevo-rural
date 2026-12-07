@@ -66,7 +66,13 @@ const COLABORADORES: Colaborador[] = [
 
 const PARAMETROS: ParametrosEmpleados = { horas_completa: 10.75, horas_media: 5.38, recargo_50: 0.5, recargo_100: 1 };
 
-export default function PreviewRentabilidadCliente({ sinTabla, fallaGuardado }: { sinTabla: boolean; fallaGuardado: boolean }) {
+// ?con-periodo=1: noviembre como un solo período del reporte Ventas Diarias, con venta neta y costo de XRP.
+const NOV_PERIODO: VentaXRP = {
+  id: "p-2026-11", fecha: "2026-11-01", empresa: "PRUEBA", venta_total: 70200000, cobro_total: null, venta_por_medio: {}, cobro_por_medio: {},
+  creado_el: "2026-12-01T12:00:00Z", tipo: "periodo", hasta: "2026-11-30", venta_neta: 60000000, costo_neto: 30000000,
+};
+
+export default function PreviewRentabilidadCliente({ sinTabla, fallaGuardado, conPeriodo = false }: { sinTabla: boolean; fallaGuardado: boolean; conPeriodo?: boolean }) {
   return (
     <div style={{ width: "100%", minWidth: 0 }}>
       <p style={{ background: "#FEF9E7", padding: "6px 10px", fontSize: 12, margin: 0 }}>
@@ -74,7 +80,7 @@ export default function PreviewRentabilidadCliente({ sinTabla, fallaGuardado }: 
       </p>
       <RentabilidadShell
         movimientos={MOVS}
-        ventasXRP={VENTAS}
+        ventasXRP={conPeriodo ? [...VENTAS, NOV_PERIODO] : VENTAS}
         colaboradores={COLABORADORES}
         registros={[]}
         parametros={PARAMETROS}

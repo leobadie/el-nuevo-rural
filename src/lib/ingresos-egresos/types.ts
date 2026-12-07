@@ -38,6 +38,11 @@ export interface VentaXRP {
   venta_por_medio: Record<string, number>;
   cobro_por_medio: Record<string, number>;
   creado_el: string;
+  /** Migración 040. Faltan en filas leídas antes de aplicarla: se toman como 'dia'. */
+  tipo?: "dia" | "periodo";
+  hasta?: string | null;
+  venta_neta?: number | null;
+  costo_neto?: number | null;
 }
 
 export interface GastoFijo {

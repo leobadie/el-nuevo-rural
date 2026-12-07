@@ -48,6 +48,45 @@ export interface MovRent {
 export interface VentaRent {
   fecha: string;
   venta_total: number | string | null;
+  /** 'periodo' = total de fecha a hasta (reporte Ventas Diarias de XRP). Sin tipo = un día. */
+  tipo?: "dia" | "periodo" | null;
+  hasta?: string | null;
+  venta_neta?: number | string | null;
+  costo_neto?: number | string | null;
+}
+
+export type EstadoVenta = "usada" | "dentro-de-periodo" | "periodo-superpuesto";
+
+const esPeriodo = (v: VentaRent) => v.tipo === "periodo" && !!v.hasta && v.hasta >= v.fecha;
+
+/** Último día que cubre una venta ("AAAA-MM-DD"). */
+export function hastaVenta(v: VentaRent): string {
+  return esPeriodo(v) ? (v.hasta as string) : v.fecha;
+}
+
+/**
+ * Qué ventas cuentan, sin contar dos veces el mismo día (SPEC-xrp-ventas-diarias 6 y 7).
+ * Un período tapa los días sueltos que caen adentro. Si dos períodos se superponen, cuenta el más
+ * largo (y a igual largo, el que empieza antes). Devuelve un estado por venta, en el mismo orden.
+ */
+export function estadoVentas<V extends VentaRent>(ventas: V[]): EstadoVenta[] {
+  const estados: EstadoVenta[] = ventas.map(() => "usada");
+  const largo = (v: VentaRent) => Date.parse(hastaVenta(v)) - Date.parse(v.fecha);
+  const periodos = ventas
+    .map((v, i) => ({ v, i }))
+    .filter(({ v }) => esPeriodo(v))
+    .sort((a, b) => largo(b.v) - largo(a.v) || (a.v.fecha < b.v.fecha ? -1 : a.v.fecha > b.v.fecha ? 1 : 0));
+  const aceptados: VentaRent[] = [];
+  for (const { v, i } of periodos) {
+    const choca = aceptados.some((a) => v.fecha <= hastaVenta(a) && a.fecha <= hastaVenta(v));
+    if (choca) estados[i] = "periodo-superpuesto";
+    else aceptados.push(v);
+  }
+  ventas.forEach((v, i) => {
+    if (esPeriodo(v)) return;
+    if (aceptados.some((a) => a.fecha <= v.fecha && v.fecha <= hastaVenta(a))) estados[i] = "dentro-de-periodo";
+  });
+  return estados;
 }
 
 export interface GastoFijoRent {
@@ -214,6 +253,11 @@ export interface ResultadoMes {
   diasFaltantes: number[];
   sinVentas: boolean;
   /**
+   * Lo que informa XRP como costo de las ventas que lo traen (reporte Ventas Diarias). Es un dato
+   * aparte: no entra en la cuenta. null si ninguna venta del mes trae costo.
+   */
+  costoXRP: { costo: number; ventasNetas: number; margen: number } | null;
+  /**
    * Si faltan días de venta (mes en curso o días sin cargar): el mes completo con el promedio
    * diario de lo cargado, y los mismos gastos. null si están todos los días o no hay ventas.
    */
@@ -245,18 +289,37 @@ export interface EntradaMes {
 export function resultadoMes(e: EntradaMes): ResultadoMes {
   const clave = claveMes(e.anio, e.mes);
   const movsMes = e.movimientos.filter((m) => m.fecha?.startsWith(clave));
-  const ventasMes = e.ventas.filter((v) => v.fecha?.startsWith(clave));
+  const estados = estadoVentas(e.ventas);
+  const ventasMes = e.ventas.filter((v, i) => estados[i] === "usada" && v.fecha?.startsWith(clave));
 
-  // Ventas (SPEC 1 y 2)
+  // Ventas (SPEC 1 y 2). Si la venta trae la neta real (reporte Ventas Diarias), se usa esa; si
+  // no, se estima el IVA con los rubros. La ganancia bruta es siempre neta × margen ponderado.
   const ventasBrutas = ventasMes.reduce((s, v) => s + num(v.venta_total), 0);
   const pond = ponderados(e.config.rubros);
-  const ventasNetas = ventasBrutas * pond.factorNeto;
-  const gananciaBruta = ventasBrutas * pond.factorBruta;
+  const netaDe = (v: VentaRent) =>
+    v.venta_neta !== null && v.venta_neta !== undefined && v.venta_neta !== "" ? num(v.venta_neta) : num(v.venta_total) * pond.factorNeto;
+  const ventasNetas = ventasMes.reduce((s, v) => s + netaDe(v), 0);
+  const gananciaBruta = ventasNetas * pond.margen;
   const costoMercaderia = ventasNetas - gananciaBruta;
 
-  // Días con ventas (SPEC 3)
+  const conCosto = ventasMes.filter((v) => v.costo_neto !== null && v.costo_neto !== undefined && v.costo_neto !== "");
+  const netaConCosto = conCosto.reduce((s, v) => s + netaDe(v), 0);
+  const costoInformado = conCosto.reduce((s, v) => s + num(v.costo_neto), 0);
+  const costoXRP =
+    conCosto.length > 0 && netaConCosto > 0
+      ? { costo: costoInformado, ventasNetas: netaConCosto, margen: ((netaConCosto - costoInformado) / netaConCosto) * 100 }
+      : null;
+
+  // Días con ventas (SPEC 3). Un período cubre todos sus días.
   const transcurridos = diasTranscurridos(e.anio, e.mes, e.hoy);
-  const diasCon = new Set(ventasMes.filter((v) => num(v.venta_total) !== 0).map((v) => Number(v.fecha.slice(8, 10))));
+  const diasCon = new Set<number>();
+  for (const v of ventasMes) {
+    if (num(v.venta_total) === 0) continue;
+    const desde = Number(v.fecha.slice(8, 10));
+    const fin = hastaVenta(v);
+    const hasta = fin.startsWith(clave) ? Number(fin.slice(8, 10)) : diasDelMes(e.anio, e.mes);
+    for (let d = desde; d <= hasta; d++) diasCon.add(d);
+  }
   const diasFaltantes: number[] = [];
   for (let d = 1; d <= transcurridos; d++) if (!diasCon.has(d)) diasFaltantes.push(d);
 
@@ -309,8 +372,8 @@ export function resultadoMes(e: EntradaMes): ResultadoMes {
   let proyeccion: ResultadoMes["proyeccion"] = null;
   if (!sinVentas && diasCon.size > 0 && diasCon.size < totalDias) {
     const vb = (ventasBrutas / diasCon.size) * totalDias;
-    const vn = vb * pond.factorNeto;
-    const g = vb * pond.factorBruta - sueldos - gastosFijos - otrosGastos + otrosIngresos;
+    const vn = (ventasNetas / diasCon.size) * totalDias;
+    const g = vn * pond.margen - sueldos - gastosFijos - otrosGastos + otrosIngresos;
     proyeccion = { ventasBrutas: vb, ventasNetas: vn, ganancia: g, margenNeto: vn > 0 ? (g / vn) * 100 : 0 };
   }
 
@@ -351,6 +414,7 @@ export function resultadoMes(e: EntradaMes): ResultadoMes {
     diasTranscurridos: transcurridos,
     diasFaltantes,
     sinVentas,
+    costoXRP,
     proyeccion,
     equilibrioMensual: equilibrioMensual === null ? null : equilibrioMensual,
     equilibrioDiario: equilibrioDiario === null ? null : equilibrioDiario,

@@ -364,6 +364,14 @@ function ResultadoVista({ r, nombreMes }: { r: ResultadoMes; nombreMes: string }
               <strong style={{ color: r.proyeccion.ganancia >= 0 ? VERDE : ROJO }} data-test="proyeccion-ganancia">{plata(r.proyeccion.ganancia)}</strong>.
             </p>
           )}
+          {r.costoXRP && (
+            <p style={{ fontSize: 12, color: "#444", margin: "10px 0 0", lineHeight: 1.5 }} data-test="nota-costo-xrp">
+              XRP informa un costo de <strong>{fmtMoney(r.costoXRP.costo)}</strong> para {fmtMoney(r.costoXRP.ventasNetas)} de venta
+              neta: un margen de <strong data-test="margen-xrp">{r.costoXRP.margen.toFixed(1).replace(".", ",")}%</strong>. La cuenta usa el
+              margen de los rubros ({r.margenBruto.toFixed(1).replace(".", ",")}%), porque los costos cargados en XRP pueden estar
+              desactualizados. Si el de XRP te parece real, ajustá los márgenes en la pestaña Márgenes.
+            </p>
+          )}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>

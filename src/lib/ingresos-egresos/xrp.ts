@@ -1,3 +1,5 @@
+import { esReporteVentasDiarias, parseVentasDiariasXRP } from "./xrp-ventas-diarias";
+
 const MESES_XRP: Record<string, number> = {
   enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
   julio: 7, agosto: 8, septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
@@ -19,6 +21,16 @@ export interface RendicionXRP {
   cobro_total: number | null;
   venta_por_medio: Record<string, number>;
   cobro_por_medio: Record<string, number>;
+  /** Solo en el reporte Ventas Diarias (SPEC-xrp-ventas-diarias.md). La rendición no los trae. */
+  tipo?: "dia" | "periodo";
+  hasta?: string | null;
+  venta_neta?: number | null;
+  costo_neto?: number | null;
+}
+
+/** Lee cualquiera de los dos reportes de XRP: la rendición diaria o el reporte Ventas Diarias. */
+export function parseArchivoXRP(texto: string): RendicionXRP {
+  return esReporteVentasDiarias(texto) ? parseVentasDiariasXRP(texto) : parseRendicionXRP(texto);
 }
 
 function parseImporte(raw: string): number {
