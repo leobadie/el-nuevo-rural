@@ -93,7 +93,7 @@ function clasificar(req) {
 
   if (propio && /^\/cartel\/tv\/[a-z0-9-]+\/?$/.test(url.pathname)) return "pagina";
   if (propio && /^\/tv\/?$/.test(url.pathname)) return "pagina";
-  if (propio && (url.pathname.startsWith("/_next/static/") || url.pathname === "/logo.jpg" || url.pathname === "/cartel/despierto.webm")) {
+  if (propio && (url.pathname.startsWith("/_next/static/") || url.pathname === "/logo.jpg" || url.pathname.startsWith("/cartel/despierto."))) {
     return "archivo";
   }
   if (!propio && url.pathname.startsWith("/storage/v1/object/public/")) return "archivo";

@@ -561,18 +561,22 @@ export default function CartelPantalla({
         </div>
       )}
 
-      {/* Video mínimo en loop, casi invisible: un TV que reproduce video no pone
-          el protector de pantalla. Respaldo del pedido de pantalla prendida. */}
+      {/* Video mínimo en loop, casi negro: un TV que reproduce video no pone el
+          protector de pantalla. Va en H.264 primero porque es lo que las teles del
+          local cuentan como video (el webm solo no alcanzó: SPEC-cartel-tv-en-vivo
+          punto 29); el webm queda de respaldo para un navegador sin H.264. */}
       {!modoCaptura && (
         <video
           className="cartel-despierto"
-          src="/cartel/despierto.webm"
           muted
           loop
           autoPlay
           playsInline
           aria-hidden="true"
-        />
+        >
+          <source src="/cartel/despierto.mp4" type="video/mp4" />
+          <source src="/cartel/despierto.webm" type="video/webm" />
+        </video>
       )}
     </div>
   );
