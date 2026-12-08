@@ -169,3 +169,13 @@ cada tele.
     despertador al mismo tiempo. Mientras está en pantalla una placa de video el despertador no
     se monta (ese video ya mantiene despierta a la tele) y vuelve con la placa siguiente.
     `verificar:cartel-videos` lo comprueba en las dos direcciones.
+
+34. **Medidas de diagnóstico en el latido.** Al texto del navegador que manda cada tele se le
+    agrega `| v=… u=… t=… tw=… p=… pw=… dpr=… ff=…`: estado del video despertador (formato,
+    si avanza, tiempo, readyState, error), escala del lienzo, tamaño de letra y ancho del
+    título, tamaño del precio y su ancho contra el del contenedor, densidad de píxeles y fuente.
+    Motivo: el 08/12 Carnicería 1 mostraba los títulos chicos y volvió a poner el protector, y
+    en las teles paradas el precio se salía del borde, pero en un navegador de escritorio todo
+    se ve bien. Se lee en el admin (tooltip del navegador) o en `cartel_latidos`. Probado en
+    local con una pantalla de prueba que después se borró: `v=mp4,anda,0.1,rs4,e0 u=0.793 t=101
+    tw=777 p=190 pw=800/856 dpr=1 ff=Geist, "Geist Fallback",`.

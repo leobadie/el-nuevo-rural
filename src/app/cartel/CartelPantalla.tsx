@@ -357,6 +357,37 @@ export default function CartelPantalla({
   }, [modoCaptura]);
 
   // ---- Latido ------------------------------------------------------------
+  // Junto con el navegador viajan unas medidas de la placa en pantalla, para
+  // diagnosticar desde la oficina lo que solo se ve en la tele (08/12/2026: en
+  // Carnicería 1 los títulos salen chicos y en las paradas el precio se sale del
+  // borde; SPEC-cartel-tv-en-vivo punto 34). La base guarda 300 caracteres.
+  const medidas = () => {
+    try {
+      const marco = document.querySelector<HTMLElement>(".cartel-marco");
+      const titulo = document.querySelector<HTMLElement>(".of-titulo");
+      const precio = document.querySelector<HTMLElement>(".of-precio");
+      const despierto = document.querySelector<HTMLVideoElement>(".cartel-despierto");
+      const u = marco ? marco.offsetWidth / 1080 : 0;
+      const px = (el: HTMLElement) => Math.round(parseFloat(getComputedStyle(el).fontSize));
+      const partes = [
+        // Video despertador: cuál reproduce, si avanza y si dio error.
+        despierto
+          ? `v=${despierto.currentSrc.split(".").pop()},${despierto.paused ? "pausa" : "anda"},${despierto.currentTime.toFixed(1)},rs${despierto.readyState},e${despierto.error?.code ?? 0}`
+          : "v=no",
+        `u=${u.toFixed(3)}`,
+        titulo ? `t=${px(titulo)}` : "",
+        titulo ? `tw=${titulo.offsetWidth}` : "",
+        precio ? `p=${px(precio)}` : "",
+        precio ? `pw=${precio.scrollWidth}/${precio.parentElement?.clientWidth ?? 0}` : "",
+        `dpr=${window.devicePixelRatio}`,
+        titulo ? `ff=${getComputedStyle(titulo).fontFamily.slice(0, 24)}` : "",
+      ];
+      return ` | ${partes.filter(Boolean).join(" ")}`;
+    } catch {
+      return "";
+    }
+  };
+
   // El televisor avisa que está prendido, para que el admin muestre cuál anda
   // y cuál no (migración 027). Si falla no pasa nada en pantalla: el aviso es
   // para la oficina, no para el cliente que mira el TV.
@@ -367,7 +398,7 @@ export default function CartelPantalla({
       createClient()
         .rpc("cartel_latido", {
           p_slug: slugPantalla,
-          p_navegador: navigator.userAgent,
+          p_navegador: `${navigator.userAgent}${medidas()}`,
           p_version: version ?? "",
           p_ancho: window.innerWidth,
           p_alto: window.innerHeight,
