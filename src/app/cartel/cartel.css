@@ -583,16 +583,17 @@
   }
 }
 
-/* Video que mantiene despierto al TV: 4 píxeles en un rincón y casi
-   transparente. No va con display:none porque un video oculto así puede no
-   reproducirse, y entonces no cumple su función. */
+/* Video que mantiene despierto al TV: un cuadradito casi negro en un rincón.
+   No va con display:none ni casi transparente: con 4 px y opacidad 0,01 las teles
+   del local no lo contaban como video y ponían el protector igual (08/12/2026,
+   SPEC-cartel-tv-en-vivo punto 29). 16 px negros en la esquina no se notan. */
 .cartel-despierto {
   position: fixed;
   right: 0;
   bottom: 0;
-  width: 4px;
-  height: 4px;
-  opacity: 0.01;
+  width: 16px;
+  height: 16px;
+  background: #000;
   pointer-events: none;
 }
 

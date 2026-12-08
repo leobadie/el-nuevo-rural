@@ -267,19 +267,31 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const t = await ctx.newPage();
-    const video = await t.request.get(`${BASE}/cartel/despierto.webm`, { maxRedirects: 0 });
-    ok(
-      video.status() === 200 && (video.headers()["content-type"] ?? "").includes("webm"),
-      "el video que mantiene despierto al TV se baja sin sesión",
-      `${video.status()} ${video.headers()["content-type"] ?? ""}`,
-    );
+    for (const [archivo, tipo] of [["despierto.mp4", "mp4"], ["despierto.webm", "webm"]]) {
+      const video = await t.request.get(`${BASE}/cartel/${archivo}`, { maxRedirects: 0 });
+      ok(
+        video.status() === 200 && (video.headers()["content-type"] ?? "").includes(tipo),
+        `el video que mantiene despierto al TV (${tipo}) se baja sin sesión`,
+        `${video.status()} ${video.headers()["content-type"] ?? ""}`,
+      );
+    }
     await abrir(t, "/cartel/tv/acceso?rotar=270");
     const antes = await t.$eval(".cartel-despierto", (v) => v.currentTime);
     await t.waitForTimeout(1500);
     const estado = await t.$eval(".cartel-despierto", (v) => ({ t: v.currentTime, pausado: v.paused, loop: v.loop }));
     ok(!estado.pausado && estado.t !== antes && estado.loop, "el video mínimo se reproduce en loop", JSON.stringify(estado));
-    const tam = await t.$eval(".cartel-despierto", (v) => v.getBoundingClientRect().width);
-    ok(tam <= 4, "y no se ve (4 px)", `${tam}px`);
+    // Punto 29: H.264 primero, porque es lo que las teles del local cuentan como video.
+    const fuente = await t.$eval(".cartel-despierto", (v) => v.currentSrc);
+    ok(fuente.endsWith("/cartel/despierto.mp4"), "el video que reproduce es el H.264", fuente);
+    const caja = await t.$eval(".cartel-despierto", (v) => {
+      const r = v.getBoundingClientRect();
+      return { ancho: r.width, derecha: Math.round(window.innerWidth - r.right), abajo: Math.round(window.innerHeight - r.bottom), opacidad: getComputedStyle(v).opacity };
+    });
+    ok(
+      caja.ancho <= 16 && caja.derecha === 0 && caja.abajo === 0 && caja.opacidad === "1",
+      "es un cuadradito de 16 px en el rincón, sin transparencia",
+      JSON.stringify(caja),
+    );
 
     await t.keyboard.press("Enter");
     await t.waitForTimeout(500);

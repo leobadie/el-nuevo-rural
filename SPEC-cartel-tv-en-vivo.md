@@ -141,3 +141,25 @@ pantalla completa. Aparecieron tres cosas, que se suman al alcance:
     videos y logo: lo guardado primero, con soporte de pedidos por partes (Range) para que
     los videos tampoco se vuelvan a bajar. Se verifica con `verificar:cartel-sin-internet`
     contra la versión compilada (en `npm run dev` no aplica).
+
+## 11. El protector volvió a aparecer (08/12/2026)
+
+Con las 10 teles vinculadas, **9 pusieron el protector de pantalla**. La única que no lo puso
+fue Carnicería 1, la única que pasa un video de verdad (H.264, a pantalla completa). El cartel
+seguía corriendo debajo: las 9 siguieron mandando latidos.
+
+29. **El video que mantiene despierto al TV pasa a ser H.264** (`public/cartel/despierto.mp4`,
+    128×128, 10 s, casi negro con un cambio de tono cada medio segundo), el mismo formato que el
+    video que sí funcionó. Se fabrica con `node scripts/fabricar-despierto.mjs` (Mediabunny en
+    Edge/Chrome). El webm queda como segunda fuente, para un navegador sin H.264.
+30. **Deja de ser casi invisible:** un cuadradito negro de 16 px en el rincón de abajo a la
+    derecha, sin transparencia. Con 4 px y opacidad 0,01 las teles no lo contaban como video.
+31. El mp4 se baja sin sesión (el proxy lo deja pasar como las imágenes) y el service worker lo
+    guarda como el webm, para que funcione sin internet.
+32. El Wake Lock sigue igual. En modo captura (`?fijo`) no va ningún video.
+
+**Verificación:** `verificar:cartel-en-vivo` comprueba que se baja sin sesión, que el que
+reproduce es el mp4 y su tamaño y lugar. **Que el protector no aparezca solo se puede comprobar
+en el local**: dejar una tele sin video sin tocar el control más tiempo del que tardó hoy.
+Si con esto no alcanza, el paso siguiente es desactivar el protector en la configuración de
+cada tele.
