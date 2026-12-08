@@ -163,3 +163,9 @@ reproduce es el mp4 y su tamaño y lugar. **Que el protector no aparezca solo se
 en el local**: dejar una tele sin video sin tocar el control más tiempo del que tardó hoy.
 Si con esto no alcanza, el paso siguiente es desactivar el protector en la configuración de
 cada tele.
+
+33. **Un solo video H.264 a la vez.** Con el punto 29 publicado, Carnicería 1 (la única con una
+    placa de video) empezó a verse mal: la tele tenía que decodificar el video de la placa y el
+    despertador al mismo tiempo. Mientras está en pantalla una placa de video el despertador no
+    se monta (ese video ya mantiene despierta a la tele) y vuelve con la placa siguiente.
+    `verificar:cartel-videos` lo comprueba en las dos direcciones.

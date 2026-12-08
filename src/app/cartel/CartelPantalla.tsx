@@ -564,8 +564,11 @@ export default function CartelPantalla({
       {/* Video mínimo en loop, casi negro: un TV que reproduce video no pone el
           protector de pantalla. Va en H.264 primero porque es lo que las teles del
           local cuentan como video (el webm solo no alcanzó: SPEC-cartel-tv-en-vivo
-          punto 29); el webm queda de respaldo para un navegador sin H.264. */}
-      {!modoCaptura && (
+          punto 29); el webm queda de respaldo para un navegador sin H.264.
+          Mientras pasa una placa de video no va: ese video ya mantiene despierta a
+          la tele, y las teles del local decodifican un solo video H.264 a la vez
+          (con los dos juntos Carnicería 1 se veía mal, punto 33). */}
+      {!modoCaptura && !esVideo && (
         <video
           className="cartel-despierto"
           muted

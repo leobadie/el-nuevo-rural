@@ -330,14 +330,19 @@ try {
         if (actual && ult?.id !== actual) {
           const v = m.querySelector("video:not(.cartel-despierto)");
           window.__placas.push({ id: actual, t: performance.now(), header: !!m.querySelector(".cartel-header") });
+          // Punto 33 de SPEC-cartel-tv-en-vivo: el video despertador no convive con el de la placa.
+          const entrada = window.__placas[window.__placas.length - 1];
+          setTimeout(() => (entrada.despierto = !!document.querySelector(".cartel-despierto")), 500);
           if (v) {
             const reg = window.__placas[window.__placas.length - 1];
             reg.tiempos = [];
             reg.tramos = [];
+            reg.despiertos = [];
             const id = setInterval(() => {
               if (!v.isConnected) return clearInterval(id);
               reg.tiempos.push(Math.round(v.currentTime * 10) / 10);
               reg.tramos.push(v.dataset.tramo);
+              reg.despiertos.push(!!document.querySelector(".cartel-despierto"));
             }, 200);
           }
         }
@@ -364,6 +369,11 @@ try {
     ok(Math.max(...(v1.tiempos ?? [0])) <= 3.8, "y no pasa del final del recorte (3,5)", `máximo ${Math.max(...(v1.tiempos ?? [0]))}`);
     ok(v1.dura >= 2300 && v1.dura <= 5500, "la placa dura lo del recorte (2,5 s + salida), no los 8 s fijos", `${Math.round(v1.dura)} ms`);
     ok(!v1.header, "el video va a pantalla completa, sin franja");
+    ok(
+      (v1.despiertos ?? []).length > 0 && v1.despiertos.every((d) => !d),
+      "mientras pasa el video no corre el video despertador (un solo H.264 a la vez)",
+      JSON.stringify(v1.despiertos),
+    );
 
     const roto = de("roto");
     ok(roto.dura != null && roto.dura <= 4500, "un video que no carga se salta enseguida", `${Math.round(roto.dura ?? -1)} ms`);
@@ -377,6 +387,7 @@ try {
 
     const of = de("oferta");
     ok(of.header, "después de un video, la oferta vuelve con su franja");
+    ok(of.despierto === true, "y vuelve el video despertador", String(of.despierto));
 
     // ---- Paso 3 en el TV: encuadre y precio encima (migración 030) --------
     const { error: sin030 } = await admin.from("cartel_placas").select("video_texto").limit(1);
